@@ -2,6 +2,7 @@
   <header class="top">
     <RouterLink to="/" class="logo"><img src="/images/logo.png" alt="" />demo-shop</RouterLink>
     <RouterLink to="/products">상품</RouterLink>
+    <RouterLink to="/orders">주문 내역</RouterLink>
   </header>
   <main class="page">
     <router-view />
