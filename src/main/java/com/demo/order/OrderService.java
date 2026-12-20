@@ -70,8 +70,26 @@ public class OrderService {
         if (request.memberId() == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "회원 ID가 필요합니다.");
         }
+        if (request.status() != null && !request.status().isBlank()
+                && !OrderStatus.PAID.name().equals(request.status())
+                && !OrderStatus.CANCELED.name().equals(request.status())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "주문 상태는 PAID 또는 CANCELED만 쓸 수 있습니다.");
+        }
+        if (request.from() != null && request.to() != null && request.from().isAfter(request.to())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "조회 시작일이 종료일보다 늦습니다.");
+        }
         memberService.findMember(request.memberId());
-        return orderMapper.selectOrdersByMember(request.memberId());
+        return orderMapper.selectOrdersByMember(request.memberId()).stream()
+                .filter(order -> matches(order, request))
+                .toList();
+    }
+
+    private static boolean matches(OrderResponse order, OrderSearchRequest request) {
+        boolean statusOk = request.status() == null || request.status().isBlank()
+                || request.status().equals(order.getStatus());
+        boolean fromOk = request.from() == null || !order.getCreatedAt().toLocalDate().isBefore(request.from());
+        boolean toOk = request.to() == null || !order.getCreatedAt().toLocalDate().isAfter(request.to());
+        return statusOk && fromOk && toOk;
     }
 
     /** 취소할 때 돌려줄 금액. 쿠폰으로 할인받은 금액은 돌려주지 않는다. */
