@@ -61,7 +61,11 @@
         FROM orders o
         LEFT JOIN order_item i ON i.order_id = o.id
         WHERE o.member_id = #{memberId} AND o.status = 'PAID'
-        ORDER BY ${sort}
+        <choose>
+            <when test="sort == 'TOTAL_PRICE_DESC'">ORDER BY o.total_price DESC, o.id DESC</when>
+            <when test="sort == 'OLDEST'">ORDER BY o.id ASC</when>
+            <otherwise>ORDER BY o.id DESC</otherwise>
+        </choose>
     </select>
 
     <select id="countCanceledByMember" resultType="int">

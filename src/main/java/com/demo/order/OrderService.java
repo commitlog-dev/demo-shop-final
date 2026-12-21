@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +22,7 @@ public class OrderService {
     private static final int FREE_SHIPPING_MIN = 30000;
     private static final int SHIPPING_FEE = 3000;
     private static final int CANCEL_LIMIT = 3;
+    private static final Set<String> CANCELABLE_SORTS = Set.of("LATEST", "OLDEST", "TOTAL_PRICE_DESC");
 
     private final OrderMapper orderMapper;
     private final OrderHistoryMapper orderHistoryMapper;
@@ -124,6 +126,9 @@ public class OrderService {
     }
 
     public List<OrderResponse> findCancelableOrders(Long memberId, String sort) {
+        if (!CANCELABLE_SORTS.contains(sort)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "정렬은 LATEST, OLDEST, TOTAL_PRICE_DESC만 쓸 수 있습니다.");
+        }
         return orderMapper.selectOrders(memberId, sort);
     }
 
