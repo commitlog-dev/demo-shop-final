@@ -1,8 +1,15 @@
+<script setup>
+import { reactive } from 'vue'
+
+const cartCount = reactive(0)
+</script>
+
 <template>
   <header class="top">
     <RouterLink to="/" class="logo"><img src="/images/logo.png" alt="" />demo-shop</RouterLink>
     <RouterLink to="/products">상품</RouterLink>
     <RouterLink to="/orders">주문 내역</RouterLink>
+    <span class="cart" v-text="`장바구니 ${cartCount}`"></span>
   </header>
   <main class="page">
     <router-view />

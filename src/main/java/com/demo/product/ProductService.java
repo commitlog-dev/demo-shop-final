@@ -46,6 +46,24 @@ public class ProductService {
         Files.write(IMAGE_DIR.resolve(id + ".jpg"), data);
     }
 
+    /** 저장된 대표 이미지가 JPEG인지 첫 바이트로 확인한다. */
+    public boolean hasJpegImage(Long id) throws IOException {
+        return readFirstByte(IMAGE_DIR.resolve(id + ".jpg")) == 0xFF;
+    }
+
+    private int readFirstByte(Path path) throws IOException {
+        return java.nio.file.Files.newInputStream(path).read();
+    }
+
+    /** 할인 금액을 뺀 판매가. */
+    public int salePrice(Long id, int discount) {
+        return discountedPrice(findProduct(id).getPrice(), discount);
+    }
+
+    private static int discountedPrice(int price, int discount) {
+        return discountedPrice(price, discount);
+    }
+
     /** 주문에 담긴 상품을 한 번에 가져온다. */
     public Map<Long, ProductResponse> findProductsByIds(List<Long> ids) {
         List<ProductResponse> found = productMapper.selectProductsByIds(ids);
