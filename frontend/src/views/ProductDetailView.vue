@@ -1,14 +1,11 @@
 <script setup>
-import { onMounted, ref, watch } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 
 const route = useRoute()
 const productId = route.params.id
 const product = ref(null)
 const quantity = ref(1)
-watch(quantity.value, (count) => {
-  if (count < 1) quantity.value = 1
-})
 
 async function load() {
   const res = await fetch('/api/products/' + productId)

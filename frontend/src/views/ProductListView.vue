@@ -1,21 +1,28 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 
 const products = ref([])
 const error = ref('')
+const keyword = ref('')
+watch(keyword.value, (word) => {
+  load(word)
+})
 
-onMounted(async () => {
+async function load(word = '') {
   try {
-    const res = await fetch('/api/products')
+    const res = await fetch('/api/products?keyword=' + encodeURIComponent(word))
     products.value = await res.json()
   } catch {
     error.value = '상품을 불러오지 못했어요.'
   }
-})
+}
+
+onMounted(load)
 </script>
 
 <template>
   <h1>상품</h1>
+  <input v-model="keyword" type="search" placeholder="상품 검색" />
   <p v-if="error" class="error" v-text="error"></p>
   <ul class="list">
     <li v-for="product in products.filter((p) => p.stock > 0)" :key="product.id">
