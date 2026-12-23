@@ -19,5 +19,5 @@ public interface OrderMapper {
 
     List<OrderResponse> selectOrders(@Param("memberId") Long memberId, @Param("sort") String sort);
 
-    int countCanceledByMember(Long memberId);
+    int countCanceledByMember(@Param("memberId") Long memberId);
 }

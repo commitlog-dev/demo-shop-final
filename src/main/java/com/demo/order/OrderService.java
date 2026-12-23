@@ -1,6 +1,7 @@
 package com.demo.order;
 
 import com.demo.common.ApiException;
+import com.demo.member.MemberResponse;
 import com.demo.member.MemberService;
 import com.demo.product.ProductResponse;
 import com.demo.product.ProductService;
@@ -19,6 +20,7 @@ public class OrderService {
 
     private static final int FREE_SHIPPING_MIN = 30000;
     private static final int SHIPPING_FEE = 3000;
+    private static final int CANCEL_LIMIT = 3;
 
     private final OrderMapper orderMapper;
     private final OrderHistoryMapper orderHistoryMapper;
@@ -67,6 +69,14 @@ public class OrderService {
     }
 
     public List<OrderResponse> findOrders(OrderSearchRequest request) {
+        validateSearch(request);
+        memberService.findMember(request.memberId());
+        return orderMapper.selectOrdersByMember(request.memberId()).stream()
+                .filter(order -> matches(order, request))
+                .toList();
+    }
+
+    private static void validateSearch(OrderSearchRequest request) {
         if (request.memberId() == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "회원 ID가 필요합니다.");
         }
@@ -78,10 +88,43 @@ public class OrderService {
         if (request.from() != null && request.to() != null && request.from().isAfter(request.to())) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "조회 시작일이 종료일보다 늦습니다.");
         }
-        memberService.findMember(request.memberId());
-        return orderMapper.selectOrdersByMember(request.memberId()).stream()
-                .filter(order -> matches(order, request))
+    }
+
+    /** 주문을 취소하고 돌려줄 금액을 돌려준다. 재고는 주문 수량만큼 되돌린다. */
+    @Transactional
+    public int cancelOrder(Long id, CancelRequest request) {
+        OrderResponse order = findOrder(id);
+        validateCancelable(order, request);
+        List<StockChange> restocks = order.getItems().stream()
+                .filter(item -> item.getQuantity() > 0)
+                .map(item -> new StockChange(item.getProductId(), item.getQuantity()))
                 .toList();
+        productService.changeStocks(restocks);
+        orderMapper.updateStatus(id, OrderStatus.CANCELED.name());
+        return calculateRefund(order);
+    }
+
+    private void validateCancelable(OrderResponse order, CancelRequest request) {
+        MemberResponse member = memberService.findMember(request.memberId());
+        if (!member.getId().equals(order.getMemberId())) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "본인 주문만 취소할 수 있습니다.");
+        }
+        if (OrderStatus.CANCELED.name().equals(order.getStatus())) {
+            throw new ApiException(HttpStatus.CONFLICT, "이미 취소된 주문입니다.");
+        }
+        if (!OrderStatus.PAID.name().equals(order.getStatus())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "결제 완료 주문만 취소할 수 있습니다.");
+        }
+        if (request.reason() == null || request.reason().isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "취소 사유를 입력해 주세요.");
+        }
+        if (orderMapper.countCanceledByMember(member.getId()) >= CANCEL_LIMIT) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "취소 가능 횟수를 넘었습니다.");
+        }
+    }
+
+    public List<OrderResponse> findCancelableOrders(Long memberId, String sort) {
+        return orderMapper.selectOrders(memberId, sort);
     }
 
     private static boolean matches(OrderResponse order, OrderSearchRequest request) {
