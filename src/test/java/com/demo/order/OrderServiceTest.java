@@ -109,4 +109,11 @@ class OrderServiceTest {
         assertThatThrownBy(() -> orderService.cancelOrder(1L, new CancelRequest(7L, "단순 변심")))
                 .isInstanceOf(ApiException.class);
     }
+
+    @Test
+    void cancelableOrdersRejectUnknownSort() {
+        assertThatThrownBy(() -> orderService.findCancelableOrders(7L, "o.id; DROP TABLE orders"))
+                .isInstanceOf(ApiException.class);
+        verify(orderMapper, never()).selectOrders(7L, "o.id; DROP TABLE orders");
+    }
 }
