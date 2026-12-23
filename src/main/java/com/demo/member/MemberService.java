@@ -1,6 +1,7 @@
 package com.demo.member;
 
 import com.demo.common.ApiException;
+import com.demo.order.OrderMapper;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -12,10 +13,14 @@ import org.springframework.stereotype.Service;
 @Service
 public class MemberService {
 
-    private final MemberMapper memberMapper;
+    private static final int CANCEL_LIMIT = 3;
 
-    public MemberService(MemberMapper memberMapper) {
+    private final MemberMapper memberMapper;
+    private final OrderMapper orderMapper;
+
+    public MemberService(MemberMapper memberMapper, OrderMapper orderMapper) {
         this.memberMapper = memberMapper;
+        this.orderMapper = orderMapper;
     }
 
     public MemberResponse signup(SignupRequest request) {
@@ -47,6 +52,14 @@ public class MemberService {
             throw new ApiException(HttpStatus.NOT_FOUND, "회원을 찾을 수 없습니다.");
         }
         return member;
+    }
+
+    /** 취소를 너무 자주 한 회원은 더 취소할 수 없다. */
+    public void checkCancelLimit(Long memberId) {
+        int canceled = orderMapper.countCanceledByMember(memberId);
+        if (canceled >= CANCEL_LIMIT) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS, "취소 가능 횟수를 넘었습니다.");
+        }
     }
 
     private static String hash(String raw) {
